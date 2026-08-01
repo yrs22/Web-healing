@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KuyHealing - Shared Trip Planner</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  
+  <!-- React & ReactDOM -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  
+  <!-- Babel untuk kompilasi JSX di Browser -->
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    /* Styling tambahan agar tampil rapi di desktop (menyerupai mobile) */
+    body {
+      background-color: #f3f4f6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    ::-webkit-scrollbar {
+      width: 0px;
+      background: transparent;
+    }
+    .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  </style>
+</head>
+<body class="antialiased">
+
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // ==========================================
+    // 1. KOMPONEN ICON (Pengganti lucide-react)
+    // ==========================================
+    const IconWrapper = ({ size = 24, className = "", children }) => (
+      <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+        {children}
+      </svg>
+    );
+
+    const MapPinIcon = (props) => <IconWrapper {...props}><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></IconWrapper>;
+    const MapIcon = (props) => <IconWrapper {...props}><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" y1="3" x2="9" y2="18"/><line x1="15" y1="6" x2="15" y2="21"/></IconWrapper>;
+    const CalendarIcon = (props) => <IconWrapper {...props}><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></IconWrapper>;
+    const UsersIcon = (props) => <IconWrapper {...props}><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></IconWrapper>;
+    const WalletIcon = (props) => <IconWrapper {...props}><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></IconWrapper>;
+    const CheckSquareIcon = (props) => <IconWrapper {...props}><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></IconWrapper>;
+    const PlusIcon = (props) => <IconWrapper {...props}><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></IconWrapper>;
+    const ThumbsUpIcon = (props) => <IconWrapper {...props}><path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3"/></IconWrapper>;
+    const ClockIcon = (props) => <IconWrapper {...props}><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></IconWrapper>;
+    const TentIcon = (props) => <IconWrapper {...props}><path d="M19 20 10 4"/><path d="m5 20 9-16"/><path d="M3 20h18"/><path d="m12 15-3 5"/><path d="m12 15 3 5"/></IconWrapper>;
+
+
+    // ==========================================
+    // 2. APLIKASI UTAMA
+    // ==========================================
+    function App() {
+      const [activeTab, setActiveTab] = useState('overview');
+
+      // State Utama Aplikasi
+      const [tripInfo, setTripInfo] = useState({
+        title: "Trip Bareng Tongkrongan",
+        location: "Belum ditentukan",
+        date: "Belum ditentukan",
+        coverImage: "https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
+      });
+
+      const [members, setMembers] = useState(['Budi (Contoh)']);
+      const [newMember, setNewMember] = useState('');
+
+      const [destinations, setDestinations] = useState([
+        { id: 1, name: "Villa Contoh Puncak", votes: 0, user: "Budi (Contoh)" }
+      ]);
+      const [newDest, setNewDest] = useState('');
+
+      const [itinerary, setItinerary] = useState([
+        { id: 1, time: "08:00", activity: "Kumpul di titik awal", day: "Hari 1" }
+      ]);
+      const [newActivity, setNewActivity] = useState({ time: '', activity: '', day: 'Hari 1' });
+
+      const [expenses, setExpenses] = useState([
+        { id: 1, name: "Contoh: Uang Bensin", amount: 100000 }
+      ]);
+      const [newExpense, setNewExpense] = useState({ name: '', amount: '' });
+
+      const [tasks, setTasks] = useState([
+        { id: 1, name: "Contoh: Bawa P3K", assignee: "Budi (Contoh)", isDone: false }
+      ]);
+      const [newTask, setNewTask] = useState({ name: '', assignee: members[0] || '' });
+
+      // Fungsi-fungsi Handler
+      const handleAddMember = (e) => {
+        e.preventDefault();
+        if (newMember.trim()) {
+          setMembers([...members, newMember.trim()]);
+          setNewMember('');
+        }
+      };
+
+      const handleAddDest = (e) => {
+        e.preventDefault();
+        if (newDest.trim()) {
+          setDestinations([...destinations, { id: Date.now(), name: newDest.trim(), votes: 0, user: "Me" }]);
+          setNewDest('');
+        }
+      };
+
+      const handleVote = (id) => {
+        setDestinations(destinations.map(d => d.id === id ? { ...d, votes: d.votes + 1 } : d).sort((a, b) => b.votes - a.votes));
+      };
+
+      const handleAddActivity = (e) => {
+        e.preventDefault();
+        if (newActivity.time && newActivity.activity) {
+          setItinerary([...itinerary, { id: Date.now(), ...newActivity }].sort((a, b) => a.time.localeCompare(b.time)));
+          setNewActivity({ time: '', activity: '', day: 'Hari 1' });
+        }
+      };
+
+      const handleAddExpense = (e) => {
+        e.preventDefault();
+        if (newExpense.name && newExpense.amount) {
+          setExpenses([...expenses, { id: Date.now(), name: newExpense.name, amount: parseInt(newExpense.amount) }]);
+          setNewExpense({ name: '', amount: '' });
+        }
+      };
+
+      const handleAddTask = (e) => {
+        e.preventDefault();
+        if (newTask.name) {
+          setTasks([...tasks, { id: Date.now(), name: newTask.name, assignee: newTask.assignee || members[0], isDone: false }]);
+          setNewTask({ name: '', assignee: members[0] });
+        }
+      };
+
+      const toggleTask = (id) => {
+        setTasks(tasks.map(t => t.id === id ? { ...t, isDone: !t.isDone } : t));
+      };
+
+      // Format Rupiah
+      const formatRp = (angka) => {
+        return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(angka);
+      };
+
+      const totalExpense = expenses.reduce((sum, item) => sum + item.amount, 0);
+      const costPerPerson = members.length > 0 ? totalExpense / members.length : 0;
+
+      // --- KOMPONEN TABS ---
+      const OverviewTab = () => (
+        <div className="space-y-6 pb-20">
+          <div className="relative h-48 rounded-2xl overflow-hidden shadow-lg">
+            <img src={tripInfo.coverImage} alt="Cover" className="w-full h-full object-cover" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent flex flex-col justify-end p-4">
+              <h1 className="text-2xl font-bold text-white mb-1">{tripInfo.title}</h1>
+              <div className="flex items-center text-white/90 text-sm mb-1">
+                <MapPinIcon size={14} className="mr-1" /> {tripInfo.location}
+              </div>
+              <div className="flex items-center text-white/90 text-sm">
+                <CalendarIcon size={14} className="mr-1" /> {tripInfo.date}
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+              <UsersIcon size={18} className="mr-2 text-teal-600" /> Anggota Trip ({members.length})
+            </h2>
+            <div className="flex flex-wrap gap-2 mb-4">
+              {members.map((member, idx) => (
+                <span key={idx} className="bg-teal-50 text-teal-700 px-3 py-1 rounded-full text-sm font-medium border border-teal-100">
+                  {member}
+                </span>
+              ))}
+            </div>
+            <form onSubmit={handleAddMember} className="flex gap-2">
+              <input 
+                type="text" 
+                placeholder="Tambah teman..." 
+                value={newMember}
+                onChange={(e) => setNewMember(e.target.value)}
+                className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-teal-500 focus:ring-1 focus:ring-teal-500"
+              />
+              <button type="submit" className="bg-teal-600 text-white p-2 rounded-xl hover:bg-teal-700">
+                <PlusIcon size={20} />
+              </button>
+            </form>
+          </div>
+        </div>
+      );
+
+      const VotingTab = () => (
+        <div className="space-y-6 pb-20">
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-800 mb-2 flex items-center">
+              <MapIcon size={18} className="mr-2 text-blue-600" /> Voting Tempat
+            </h2>
+            <p className="text-sm text-gray-500 mb-4">Usulkan tempat dan biarkan anak-anak milih.</p>
+            
+            <form onSubmit={handleAddDest} className="flex gap-2 mb-6">
+              <input 
+                type="text" 
+                placeholder="Ketik ide tempat/villa..." 
+                value={newDest}
+                onChange={(e) => setNewDest(e.target.value)}
+                className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-500"
+              />
+              <button type="submit" className="bg-blue-600 text-white px-4 py-2 rounded-xl text-sm font-medium">
+                Usul
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {destinations.map((dest) => (
+                <div key={dest.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-xl border border-gray-100">
+                  <div>
+                    <h3 className="font-semibold text-gray-800">{dest.name}</h3>
+                    <p className="text-xs text-gray-500">Diusulkan oleh: {dest.user}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-bold text-blue-600 bg-blue-50 px-2 py-1 rounded-lg">{dest.votes} Suara</span>
+                    <button onClick={() => handleVote(dest.id)} className="p-2 bg-white rounded-full shadow-sm text-gray-600 hover:text-blue-600 hover:bg-blue-50 transition">
+                      <ThumbsUpIcon size={18} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      const ItineraryTab = () => (
+        <div className="space-y-6 pb-20">
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+              <ClockIcon size={18} className="mr-2 text-orange-600" /> Susunan Acara
+            </h2>
+            
+            <form onSubmit={handleAddActivity} className="flex flex-col gap-2 mb-6 bg-orange-50/50 p-3 rounded-xl border border-orange-100">
+              <div className="flex gap-2">
+                <select 
+                  value={newActivity.day}
+                  onChange={(e) => setNewActivity({...newActivity, day: e.target.value})}
+                  className="bg-white border border-gray-200 rounded-lg px-2 py-2 text-sm"
+                >
+                  <option>Hari 1</option>
+                  <option>Hari 2</option>
+                  <option>Hari 3</option>
+                </select>
+                <input 
+                  type="time" 
+                  value={newActivity.time}
+                  onChange={(e) => setNewActivity({...newActivity, time: e.target.value})}
+                  className="bg-white border border-gray-200 rounded-lg px-2 py-2 text-sm w-24"
+                />
+              </div>
+              <div className="flex gap-2">
+                <input 
+                  type="text" 
+                  placeholder="Ngapain aja?" 
+                  value={newActivity.activity}
+                  onChange={(e) => setNewActivity({...newActivity, activity: e.target.value})}
+                  className="flex-1 bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                />
+                <button type="submit" className="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                  Tambah
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-6 relative before:absolute before:inset-0 before:ml-5 before:-translate-x-px md:before:mx-auto md:before:translate-x-0 before:h-full before:w-0.5 before:bg-gradient-to-b before:from-transparent before:via-gray-200 before:to-transparent">
+              {['Hari 1', 'Hari 2', 'Hari 3'].map(day => {
+                const dayActs = itinerary.filter(i => i.day === day);
+                if (dayActs.length === 0) return null;
+                return (
+                  <div key={day} className="relative">
+                    <h3 className="font-bold text-gray-700 bg-white inline-block pr-3 mb-3 relative z-10">{day}</h3>
+                    <div className="space-y-4">
+                      {dayActs.map(act => (
+                        <div key={act.id} className="relative flex items-center justify-between md:justify-normal md:odd:flex-row-reverse group is-active">
+                          <div className="flex items-center justify-center w-10 h-10 rounded-full border-4 border-white bg-orange-100 text-orange-600 shadow shrink-0 z-10">
+                            <ClockIcon size={16} />
+                          </div>
+                          <div className="w-[calc(100%-4rem)] md:w-[calc(50%-2.5rem)] bg-gray-50 p-3 rounded-xl border border-gray-100 shadow-sm ml-4 md:ml-0">
+                            <div className="font-bold text-orange-600 text-sm mb-1">{act.time}</div>
+                            <div className="text-gray-800 text-sm">{act.activity}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
+
+      const BudgetTab = () => (
+        <div className="space-y-6 pb-20">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="bg-gradient-to-br from-green-500 to-green-600 p-4 rounded-2xl shadow-lg text-white">
+              <p className="text-green-100 text-sm mb-1">Total Kebutuhan</p>
+              <p className="text-xl font-bold">{formatRp(totalExpense)}</p>
+            </div>
+            <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-4 rounded-2xl shadow-lg text-white">
+              <p className="text-emerald-100 text-sm mb-1">Patungan/Orang</p>
+              <p className="text-xl font-bold">{formatRp(costPerPerson)}</p>
+              <p className="text-xs text-emerald-200 mt-1">Dibagi {members.length} orang</p>
+            </div>
+          </div>
+
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+              <WalletIcon size={18} className="mr-2 text-green-600" /> Rincian Biaya
+            </h2>
+            
+            <form onSubmit={handleAddExpense} className="flex flex-col gap-2 mb-6">
+              <input 
+                type="text" 
+                placeholder="Keperluan (Cth: Beli Daging)" 
+                value={newExpense.name}
+                onChange={(e) => setNewExpense({...newExpense, name: e.target.value})}
+                className="w-full bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-sm"
+              />
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <span className="absolute left-3 top-2 text-gray-500 text-sm">Rp</span>
+                  <input 
+                    type="number" 
+                    placeholder="0" 
+                    value={newExpense.amount}
+                    onChange={(e) => setNewExpense({...newExpense, amount: e.target.value})}
+                    className="w-full bg-gray-50 border border-gray-200 rounded-xl pl-9 pr-3 py-2 text-sm"
+                  />
+                </div>
+                <button type="submit" className="bg-green-600 text-white px-4 py-2 rounded-xl text-sm font-medium">
+                  Catat
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-3">
+              {expenses.map((exp) => (
+                <div key={exp.id} className="flex justify-between items-center p-3 bg-gray-50 rounded-xl border border-gray-100">
+                  <span className="text-sm font-medium text-gray-700">{exp.name}</span>
+                  <span className="text-sm font-bold text-gray-900">{formatRp(exp.amount)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      const TasksTab = () => (
+        <div className="space-y-6 pb-20">
+          <div className="bg-white p-5 rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="text-lg font-bold text-gray-800 mb-4 flex items-center">
+              <CheckSquareIcon size={18} className="mr-2 text-purple-600" /> Pembagian Tugas
+            </h2>
+            
+            <form onSubmit={handleAddTask} className="flex flex-col gap-2 mb-6 p-3 bg-purple-50/50 rounded-xl border border-purple-100">
+              <input 
+                type="text" 
+                placeholder="Barang bawaan / Tugas..." 
+                value={newTask.name}
+                onChange={(e) => setNewTask({...newTask, name: e.target.value})}
+                className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm"
+              />
+              <div className="flex gap-2">
+                <select 
+                  value={newTask.assignee}
+                  onChange={(e) => setNewTask({...newTask, assignee: e.target.value})}
+                  className="flex-1 bg-white border border-gray-200 rounded-lg px-2 py-2 text-sm"
+                >
+                  <option value="" disabled>Pilih PIC...</option>
+                  {members.map(m => <option key={m} value={m}>{m}</option>)}
+                </select>
+                <button type="submit" className="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium">
+                  Assign
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-2">
+              {tasks.map((task) => (
+                <div 
+                  key={task.id} 
+                  onClick={() => toggleTask(task.id)}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition-colors ${
+                    task.isDone ? 'bg-gray-100 border-gray-200 opacity-60' : 'bg-white border-purple-100 hover:border-purple-300 shadow-sm'
+                  }`}
+                >
+                  <div className="flex items-center gap-3">
+                    <div className={`w-5 h-5 rounded flex items-center justify-center border ${task.isDone ? 'bg-purple-600 border-purple-600' : 'border-gray-300'}`}>
+                      {task.isDone && <CheckSquareIcon size={14} className="text-white" />}
+                    </div>
+                    <span className={`text-sm font-medium ${task.isDone ? 'line-through text-gray-500' : 'text-gray-800'}`}>
+                      {task.name}
+                    </span>
+                  </div>
+                  <span className="text-xs font-bold bg-purple-100 text-purple-700 px-2 py-1 rounded-md">
+                    PIC: {task.assignee}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+
+      return (
+        <div className="min-h-screen bg-gray-50 font-sans sm:pb-0">
+          <div className="max-w-md mx-auto bg-gray-50 min-h-screen relative shadow-2xl">
+            
+            {/* Header App */}
+            <header className="bg-white pt-6 pb-4 px-5 sticky top-0 z-50 border-b border-gray-100 shadow-sm">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h1 className="text-xl font-extrabold text-teal-800 tracking-tight">Kuy<span className="text-teal-500">Healing.</span></h1>
+                  <p className="text-xs text-gray-500 font-medium">Shared Trip Planner</p>
+                </div>
+                <div className="bg-teal-50 p-2 rounded-full">
+                  <TentIcon className="text-teal-600" size={24} />
+                </div>
+              </div>
+            </header>
+
+            {/* Area Konten */}
+            <main className="p-4">
+              {activeTab === 'overview' && <OverviewTab />}
+              {activeTab === 'voting' && <VotingTab />}
+              {activeTab === 'itinerary' && <ItineraryTab />}
+              {activeTab === 'budget' && <BudgetTab />}
+              {activeTab === 'tasks' && <TasksTab />}
+            </main>
+
+            {/* Bottom Navigation */}
+            <nav className="fixed bottom-0 w-full max-w-md bg-white border-t border-gray-200 px-2 py-2 flex justify-between items-center z-50 pb-safe shadow-[0_-5px_15px_-10px_rgba(0,0,0,0.1)]">
+              <NavButton 
+                id="overview" icon={<MapPinIcon size={20} />} label="Info" 
+                isActive={activeTab === 'overview'} onClick={() => setActiveTab('overview')} 
+              />
+              <NavButton 
+                id="voting" icon={<MapIcon size={20} />} label="Voting" 
+                isActive={activeTab === 'voting'} onClick={() => setActiveTab('voting')} 
+              />
+              <NavButton 
+                id="itinerary" icon={<CalendarIcon size={20} />} label="Jadwal" 
+                isActive={activeTab === 'itinerary'} onClick={() => setActiveTab('itinerary')} 
+              />
+              <NavButton 
+                id="budget" icon={<WalletIcon size={20} />} label="Patungan" 
+                isActive={activeTab === 'budget'} onClick={() => setActiveTab('budget')} 
+              />
+              <NavButton 
+                id="tasks" icon={<CheckSquareIcon size={20} />} label="Tugas" 
+                isActive={activeTab === 'tasks'} onClick={() => setActiveTab('tasks')} 
+              />
+            </nav>
+          </div>
+        </div>
+      );
+    }
+
+    // Komponen Pembantu untuk Tombol Navigasi Bawah
+    function NavButton({ icon, label, isActive, onClick }) {
+      return (
+        <button 
+          onClick={onClick}
+          className={`flex flex-col items-center justify-center w-full py-2 space-y-1 transition-colors
+            ${isActive ? 'text-teal-600' : 'text-gray-400 hover:text-gray-600'}
+          `}
+        >
+          <div className={`${isActive ? 'bg-teal-50 p-1.5 rounded-xl' : 'p-1.5'}`}>
+            {icon}
+          </div>
+          <span className={`text-[10px] font-medium ${isActive ? 'font-bold' : ''}`}>{label}</span>
+        </button>
+      );
+    }
+
+    // ==========================================
+    // 3. MERENDER REACT KE DALAM DOM
+    // ==========================================
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
